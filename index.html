@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>LPG Gas Dashboard — DEVICE</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #add8e6; /* 🔹 हल्का नीला background */
+      text-align: center;
+      padding: 20px;
+    }
+
+    h2 {
+      margin-bottom: 10px;
+    }
+
+    #status {
+      font-size: 20px;
+      font-weight: bold;
+      padding: 6px 14px;
+      border-radius: 6px;
+    }
+
+    .online { background: #5cb85c; color: white; }
+    .offline { background: #d9534f; color: white; }
+
+    .card {
+      width: 280px;
+      margin: 15px auto;
+      padding: 20px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 0 12px rgba(0,0,0,0.2);
+    }
+
+    .value {
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    .alert { color: #d9534f; }
+    .safe { color: #5cb85c; }
+  </style>
+
+  <!-- MQTT via WebSocket -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+
+<body>
+
+  <h2>LPG Gas Dashboard — DEVICE (<span id="status">Offline</span>)</h2>
+  <p>Topic: <b>LPG/LPG_device_01</b></p>
+
+  <div class="card">
+    <h3>Gas Value</h3>
+    <p class="value" id="gasValue">--</p>
+  </div>
+
+  <div class="card">
+    <h3>Status</h3>
+    <p class="value" id="gasStatus">--</p>
+  </div>
+
+<script>
+  const topic = "LPG/LPG_device_01";
+  const broker = "wss://test.mosquitto.org:8081";
+
+  const client = mqtt.connect(broker);
+  let lastUpdate = Date.now();
+
+  const statusEl = document.getElementById("status");
+  const gasValueEl = document.getElementById("gasValue");
+  const gasStatusEl = document.getElementById("gasStatus");
+
+  function setOnline() {
+    statusEl.textContent = "Online";
+    statusEl.className = "online";
+  }
+
+  function setOffline() {
+    statusEl.textContent = "Offline";
+    statusEl.className = "offline";
+  }
+
+  client.on("connect", () => {
+    console.log("Connected to MQTT");
+    client.subscribe(topic);
+    setOnline();
+  });
+
+  client.on("message", (t, msg) => {
+    if (t === topic) {
+      lastUpdate = Date.now();
+      setOnline();
+
+      let data = JSON.parse(msg.toString());
+
+      gasValueEl.textContent = data.GasValue || "--";
+
+      if (data.Status && data.Status.includes("ALERT")) {
+        gasStatusEl.textContent = data.Status;
+        gasStatusEl.className = "value alert";
+      } else {
+        gasStatusEl.textContent = data.Status || "--";
+        gasStatusEl.className = "value safe";
+      }
+    }
+  });
+
+  // Offline detection (10 sec no update)
+  setInterval(() => {
+    if (Date.now() - lastUpdate > 10000) setOffline();
+  }, 2000);
+</script>
+
+</body>
+</html>
